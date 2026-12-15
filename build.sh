@@ -60,6 +60,16 @@ publish () {
   docker-compose run --rm -u "$USER_UID:$GROUP_GID" node sh -c "pnpm publish --no-git-checks --tag $LOCAL_BRANCH"
 }
 
+publishNexusNpm () {
+  LOCAL_BRANCH=`echo $GIT_BRANCH | sed -e "s|origin/||g"`
+  docker-compose run --rm -u "$USER_UID:$GROUP_GID" node sh -c "node nexus-rename.js" || return 1
+  docker-compose run --rm -u "$USER_UID:$GROUP_GID" -e NPM_TOKEN node sh -c "npm publish --ignore-scripts --tag $LOCAL_BRANCH"
+  local status=$?
+  # Always give the workspace its npmjs package.json back
+  docker-compose run --rm -u "$USER_UID:$GROUP_GID" node sh -c "node nexus-rename.js --restore"
+  return $status
+}
+
 for param in "$@"
 do
   case $param in
@@ -83,6 +93,9 @@ do
       ;;
     publish)
       publish
+      ;;
+    publishNexusNpm)
+      publishNexusNpm
       ;;
     *)
       echo "Invalid argument : $param"
